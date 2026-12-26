@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --text: #111827; --text-sub: #6B7280; --border: #E5E7EB; --connector: #94A3B8;
+  }
+  body {
+    font-family: 'Loma', 'Noto Sans Thai', 'Leelawadee UI', 'Noto Sans SC', system-ui, sans-serif;
+    background: #FFFFFF; color: var(--text);
+  }
+  #root { width: fit-content; min-width: 860px; margin: 0 auto; padding: 48px 44px; }
+  .flow-title { font-size: 24px; font-weight: 700; text-align: center; }
+  .flow-subtitle { font-size: 14px; color: var(--text-sub); text-align: center; margin-top: 8px; margin-bottom: 36px; }
+  .phase-group { background: #F8FAFC; border-radius: 12px; padding: 20px 24px; width: 780px; }
+  .phase-title { font-size: 16px; font-weight: 700; padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; }
+  .phase-steps { display: flex; flex-direction: column; gap: 8px; padding-left: 12px; }
+  .phase-step {
+    font-size: 14px; color: var(--text); padding: 9px 14px; background: white;
+    border-radius: 6px; border: 1px solid var(--border); line-height: 1.55;
+  }
+  .phase-step .step-num {
+    display: inline-block; width: 22px; height: 22px; line-height: 22px;
+    text-align: center; border-radius: 50%; font-size: 12px; font-weight: 600;
+    margin-right: 8px; vertical-align: 1px;
+  }
+  .phase-step b { font-weight: 700; }
+  .phase-step code {
+    font-family: 'SF Mono', Consolas, monospace; font-size: 12.5px;
+    background: #F1F5F9; padding: 1px 6px; border-radius: 4px;
+  }
+  .arrow { text-align: center; color: var(--connector); font-size: 26px; margin: 10px 0; }
+  /* Same-hue blue-gray progression (Scheme A, 4 phases) */
+  .phase-1 .phase-title { background: #F0F4F8; color: #334155; border-left: 4px solid #64748B; }
+  .phase-1 .step-num { background: #E2E8F0; color: #475569; }
+  .phase-2 .phase-title { background: #E8EDF2; color: #1E3A5F; border-left: 4px solid #5B7A99; }
+  .phase-2 .step-num { background: #DBEAFE; color: #1E3A5F; }
+  .phase-3 .phase-title { background: #E0E7EF; color: #1E3050; border-left: 4px solid #4A6B8A; }
+  .phase-3 .step-num { background: #D0D9E4; color: #1E3050; }
+  .phase-4 .phase-title { background: #D8E0EA; color: #172540; border-left: 4px solid #3A5C7A; }
+  .phase-4 .step-num { background: #C7D2E0; color: #172540; }
+  .footnote { margin-top: 28px; font-size: 12px; color: #9CA3AF; text-align: center; }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="flow-title">ลำดับการเปิด Dynamic Island บน iDroid (iOS จริงใน Docker)</div>
+  <div class="flow-subtitle">จากธงใน entrypoint จนถึง iOS วาดเกาะเอง — ตามกลไกจริงใน kernel/main.cpp, iokit.cpp, identity.cpp, tools/fwprep</div>
+
+  <div class="phase-group phase-1">
+    <div class="phase-title">เฟส 1 · เตรียมก่อนบูต (entrypoint.sh ของชุด)</div>
+    <div class="phase-steps">
+      <div class="phase-step"><span class="step-num">1</span><b>เปิดธง</b> <code>IDROID_ISLAND=always</code> → ส่ง <code>--dynamic-island always</code> ให้ ikernel (auto-detect: อิมเมจเก่าไม่มีธงนี้จะข้ามให้)</div>
+      <div class="phase-step"><span class="step-num">2</span><b>รัน</b> <code>fwprep job -island-fill yes</code> → ตั้งคีย์ <code>SBAlwaysRenderSystemApertureFillOnGPU</code> ใน plist ของ SpringBoard (วาด idle pill)</div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="phase-group phase-2">
+    <div class="phase-title">เฟส 2 · ikernel แก้ device tree (iokit.cpp)</div>
+    <div class="phase-steps">
+      <div class="phase-step"><span class="step-num">3</span>ตั้ง <code>island-notch-location = 1</code> ในโหนด <code>/product</code> — MobileGestalt อ่านค่านี้เป็น <code>DeviceSupportsDynamicIsland</code></div>
+      <div class="phase-step"><span class="step-num">4</span>เลือกรุ่นจอ island ที่ใกล้สุดจาก <code>kIslandPhones</code> (6 จอ: 393–466 pt) แล้วตั้ง <code>artwork-device-subtype</code> + <code>display-corner-radius</code> ให้ UIKit</div>
+      <div class="phase-step"><span class="step-num">5</span>ลบ MobileGestalt cache เมื่อ display-mode เปลี่ยน (identity.cpp) ให้ iOS สร้างใหม่ตามค่าจริง</div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="phase-group phase-3">
+    <div class="phase-title">เฟส 3 · iOS บูตและวาดเกาะเอง (SpringBoard)</div>
+    <div class="phase-steps">
+      <div class="phase-step"><span class="step-num">6</span>SpringBoard เห็นจอ "รุ่น Pro" → วาดรูปทรงเกาะ (corner radius, พื้นที่กล้อง) แทนรอย notch ของ iPhone 14</div>
+      <div class="phase-step"><span class="step-num">7</span>Live Activities จาก ActivityKit แสดงเป็น compact / minimal / expanded บนเกาะตามปกติของ iOS</div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="phase-group phase-4">
+    <div class="phase-title">เฟส 4 · ส่งภาพออกเบราว์เซอร์ (web-panel.py ของชุด)</div>
+    <div class="phase-steps">
+      <div class="phase-step"><span class="step-num">8</span>เฟรม RGBA ส่งจาก panel link 27042 → ตัดเฟรมเก่าทิ้ง (drop-frame) → encode JPEG คุณภาพ <code>82</code> กว้างสูงสุด <code>720</code> px</div>
+      <div class="phase-step"><span class="step-num">9</span>เบราว์เซอร์เห็น iOS + Dynamic Island แบบลื่น — ความหน่วงไม่สะสมแม้ host encode ไม่ทัน 60 fps</div>
+    </div>
+  </div>
+
+  <div class="footnote">ธงจริงของ upstream tiann/iDroid (kernel/main.cpp:169) — ชุด browser kit เพียงเปิดให้อัตโนมัติ · 26 ธันวาคม 2026</div>
+</div>
+</body>
+</html>
